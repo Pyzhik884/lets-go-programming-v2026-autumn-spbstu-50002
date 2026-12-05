@@ -9,6 +9,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+var errEmptyFields = errors.New("input-file and output-file are required")
+
 type Config struct {
 	InputFile  string `yaml:"input-file"`
 	OutputFile string `yaml:"output-file"`
@@ -20,8 +22,9 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("read config file: %w", err)
 	}
 
-	cfg := &Config{}
-	if err := yaml.Unmarshal(data, cfg); err != nil {
+	var cfg Config
+
+	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("parse config file: %w", err)
 	}
 
@@ -29,8 +32,8 @@ func Load(path string) (*Config, error) {
 	cfg.OutputFile = strings.TrimSpace(cfg.OutputFile)
 
 	if cfg.InputFile == "" || cfg.OutputFile == "" {
-		return nil, errors.New("input-file and output-file are required")
+		return nil, errEmptyFields
 	}
 
-	return cfg, nil
+	return &cfg, nil
 }

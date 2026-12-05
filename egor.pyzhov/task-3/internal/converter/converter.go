@@ -1,6 +1,7 @@
 package converter
 
 import (
+	"bytes"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
@@ -11,6 +12,11 @@ import (
 	"strings"
 
 	"golang.org/x/net/html/charset"
+)
+
+const (
+	dirPerm  = 0o750
+	filePerm = 0o600
 )
 
 type Currency struct {
@@ -30,33 +36,33 @@ type xmlValCurs struct {
 }
 
 func ReadXML(path string) ([]Currency, error) {
-	file, err := os.Open(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("open input file: %w", err)
+		return nil, fmt.Errorf("read input file: %w", err)
 	}
-	defer file.Close()
 
-	decoder := xml.NewDecoder(file)
+	decoder := xml.NewDecoder(bytes.NewReader(data))
 	decoder.CharsetReader = charset.NewReaderLabel
 
 	var doc xmlValCurs
+
 	if err := decoder.Decode(&doc); err != nil {
 		return nil, fmt.Errorf("decode xml: %w", err)
 	}
 
 	result := make([]Currency, 0, len(doc.Valutes))
 
-	for _, v := range doc.Valutes {
-		clean := strings.ReplaceAll(strings.TrimSpace(v.Value), ",", ".")
+	for _, item := range doc.Valutes {
+		clean := strings.ReplaceAll(strings.TrimSpace(item.Value), ",", ".")
 
 		value, err := strconv.ParseFloat(clean, 64)
 		if err != nil {
-			return nil, fmt.Errorf("parse value of %q: %w", v.CharCode, err)
+			return nil, fmt.Errorf("parse value of %q: %w", item.CharCode, err)
 		}
 
 		result = append(result, Currency{
-			NumCode:  v.NumCode,
-			CharCode: v.CharCode,
+			NumCode:  item.NumCode,
+			CharCode: item.CharCode,
 			Value:    value,
 		})
 	}
@@ -71,7 +77,7 @@ func SortByValueDesc(list []Currency) {
 }
 
 func WriteJSON(path string, list []Currency) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), dirPerm); err != nil {
 		return fmt.Errorf("create output directory: %w", err)
 	}
 
@@ -80,7 +86,7 @@ func WriteJSON(path string, list []Currency) error {
 		return fmt.Errorf("encode json: %w", err)
 	}
 
-	if err := os.WriteFile(path, data, 0o644); err != nil {
+	if err := os.WriteFile(path, data, filePerm); err != nil {
 		return fmt.Errorf("write output file: %w", err)
 	}
 
